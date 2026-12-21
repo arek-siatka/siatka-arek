@@ -1,6 +1,6 @@
         // ================= CONFIGURATION & CONSTANTS (AKS LAUROWA / SIATKA-AREK V2) =================
         const FIREBASE_CONFIG = {
-            apiKey: "AIzaSyCBX0qgsx74oou6BLXToOZbe993chGmfx4",
+            apiKey: "AIzaSyCBX0qgsx74oou6BlXToOZbe993chGmfx4",
             authDomain: "siatka-arek.firebaseapp.com",
             databaseURL: "https://siatka-arek-default-rtdb.europe-west1.firebasedatabase.app",
             projectId: "siatka-arek",

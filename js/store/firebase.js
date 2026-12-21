@@ -2,6 +2,19 @@
         let isAppBootstrapDone = false;
         let dbListenersStarted = false;
 
+        function resolveActiveFirebaseConfig() {
+            const savedCfg = AppState?.settings?.firebaseConfig;
+            if (!savedCfg || typeof savedCfg !== 'object' || !savedCfg.databaseURL) {
+                return { ...FIREBASE_CONFIG };
+            }
+            // Dla projektu siatka-arek zawsze wymuszamy poprawny, aktualny config z config.js
+            // (naprawia stary ucięty/błędny apiKey zapisany w cache localStorage lub bazie RTDB).
+            if (!savedCfg.projectId || savedCfg.projectId === FIREBASE_CONFIG.projectId) {
+                return { ...savedCfg, ...FIREBASE_CONFIG };
+            }
+            return savedCfg;
+        }
+
         function initApp() {
             if (isAppBootstrapDone) return;
             isAppBootstrapDone = true;
@@ -25,10 +38,10 @@
                 console.error("Błąd wstępnego renderowania widoku:", renderErr);
             }
 
-            const activeFbConfig = AppState.settings?.firebaseConfig || FIREBASE_CONFIG;
+            const activeFbConfig = resolveActiveFirebaseConfig();
             if (activeFbConfig) {
                 if (!AppState.settings) AppState.settings = {};
-                if (!AppState.settings.firebaseConfig) AppState.settings.firebaseConfig = activeFbConfig;
+                AppState.settings.firebaseConfig = activeFbConfig;
                 setSyncStatus('connecting');
                 initFirebaseSync();
             } else {
@@ -47,7 +60,7 @@
         }
 
         function initFirebaseSync() {
-            const config = AppState.settings?.firebaseConfig || FIREBASE_CONFIG;
+            const config = resolveActiveFirebaseConfig();
             if (!config || !config.databaseURL) {
                 isOnlineSync = false;
                 setSyncStatus('local');
@@ -68,7 +81,6 @@
                 }
 
                 function setupDatabaseListeners() {
-                    if (dbListenersStarted) return;
                     dbListenersStarted = true;
 
                     db.ref('.info/connected').off('value');
