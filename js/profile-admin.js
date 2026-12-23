@@ -1935,20 +1935,44 @@
                 if (!m) return false;
                 // Trwałe zamrożenie kursów przedmeczowych (skills_elo_v2) ZANIM wynik zostanie zapisany
                 const hadScoreBefore = Boolean(m.score && String(m.score).trim());
-                if ((!hadScoreBefore || !m.odds || m.odds.model !== 'skills_elo_v2') && typeof calculateMatchOdds === 'function') {
-                    const preMatchOdds = calculateMatchOdds(m, stateObj);
-                    if (preMatchOdds) {
-                        const teamsSig = (typeof getMatchTeamsSignature === 'function')
-                            ? getMatchTeamsSignature(m, true)
-                            : (preMatchOdds.teamsSig || '');
-                        const frozenPayload = {
-                            ...preMatchOdds,
-                            teamsSig,
-                            frozenAt: Date.now()
-                        };
-                        m.odds = (typeof stripUndefinedForFirebase === 'function')
-                            ? stripUndefinedForFirebase(frozenPayload)
-                            : frozenPayload;
+                const expectedAlgoVersion = (typeof MATCH_ODDS_ALGO_VERSION !== 'undefined') ? MATCH_ODDS_ALGO_VERSION : 'skills_elo_v2';
+                const hasValidFrozenOdds = Boolean(
+                    m.odds &&
+                    m.odds.algoVersion === expectedAlgoVersion &&
+                    m.odds.darkOdds &&
+                    m.odds.lightOdds
+                );
+                if ((!hadScoreBefore || !hasValidFrozenOdds) && typeof calculateMatchOdds === 'function') {
+                    const toTeamArray = (list) => {
+                        if (Array.isArray(list)) return list;
+                        if (list && typeof list === 'object') {
+                            const keys = Object.keys(list);
+                            if (keys.length > 0 && keys.every(k => /^\d+$/.test(k))) {
+                                return keys.sort((a, b) => Number(a) - Number(b)).map(k => list[k]);
+                            }
+                        }
+                        return [];
+                    };
+                    const darkPlayers = toTeamArray(m.teams?.dark).filter(Boolean);
+                    const lightPlayers = toTeamArray(m.teams?.light).filter(Boolean);
+                    if (darkPlayers.length > 0 && lightPlayers.length > 0) {
+                        const advStats = (typeof calculateAdvancedMatchStats === 'function')
+                            ? calculateAdvancedMatchStats(stateObj, m, true)
+                            : null;
+                        const preMatchOdds = calculateMatchOdds(darkPlayers, lightPlayers, advStats, stateObj.player_skills);
+                        if (preMatchOdds) {
+                            const teamsSig = (typeof getMatchTeamsSignature === 'function')
+                                ? getMatchTeamsSignature(m, true)
+                                : (preMatchOdds.teamsSig || '');
+                            const frozenPayload = {
+                                ...preMatchOdds,
+                                teamsSig,
+                                frozenAt: Date.now()
+                            };
+                            m.odds = (typeof stripUndefinedForFirebase === 'function')
+                                ? stripUndefinedForFirebase(frozenPayload)
+                                : frozenPayload;
+                        }
                     }
                 }
                 m.score = buildFormattedScoreString(m);

@@ -1139,7 +1139,18 @@
 
         const MATCH_ODDS_ALGO_VERSION = 'skills_elo_v2';
 
-        function calculateMatchOdds(darkPlayers, lightPlayers, advStats) {
+        function normalizeOddsPlayerList(list) {
+            if (Array.isArray(list)) return list;
+            if (list && typeof list === 'object') {
+                const keys = Object.keys(list);
+                if (keys.length > 0 && keys.every(k => /^\d+$/.test(k))) {
+                    return keys.sort((a, b) => Number(a) - Number(b)).map(k => list[k]);
+                }
+            }
+            return [];
+        }
+
+        function calculateMatchOdds(darkPlayers, lightPlayers, advStats, skillsMapOverride = null) {
             const adv = advStats || ((typeof calculateAdvancedMatchStats === 'function') ? calculateAdvancedMatchStats() : null);
             const pAdv = adv?.playerAdvMap || {};
             const duoStats = adv?.duoStats || {};
@@ -1151,8 +1162,8 @@
                 return clean;
             };
 
-            const cleanDark = (darkPlayers || []).map(cleanPlayerName).filter(Boolean);
-            const cleanLight = (lightPlayers || []).map(cleanPlayerName).filter(Boolean);
+            const cleanDark = normalizeOddsPlayerList(darkPlayers).map(cleanPlayerName).filter(Boolean);
+            const cleanLight = normalizeOddsPlayerList(lightPlayers).map(cleanPlayerName).filter(Boolean);
 
             if (cleanDark.length === 0 || cleanLight.length === 0) {
                 return {
@@ -1173,7 +1184,9 @@
             }
 
             // 0. Średni poziom gwiazdek składu (1–5★, domyślnie 3★)
-            const skillsMap = (typeof AppState !== 'undefined' && AppState?.player_skills) ? AppState.player_skills : {};
+            const skillsMap = (skillsMapOverride && typeof skillsMapOverride === 'object')
+                ? skillsMapOverride
+                : ((typeof AppState !== 'undefined' && AppState?.player_skills) ? AppState.player_skills : {});
             const getTeamSkillAvg = (team) => {
                 if (!team.length) return 3;
                 let sum = 0;
@@ -1292,8 +1305,8 @@
         }
 
         function getMatchTeamsSignature(match, sorted = false) {
-            const dark = (match?.teams?.dark || []).filter(Boolean);
-            const light = (match?.teams?.light || []).filter(Boolean);
+            const dark = normalizeOddsPlayerList(match?.teams?.dark).filter(Boolean);
+            const light = normalizeOddsPlayerList(match?.teams?.light).filter(Boolean);
             if (sorted) {
                 return `${dark.slice().sort().join('|')}||${light.slice().sort().join('|')}`;
             }
@@ -1331,8 +1344,8 @@
                 }
             }
 
-            const darkPlayers = (match.teams?.dark || []).filter(Boolean);
-            const lightPlayers = (match.teams?.light || []).filter(Boolean);
+            const darkPlayers = normalizeOddsPlayerList(match.teams?.dark).filter(Boolean);
+            const lightPlayers = normalizeOddsPlayerList(match.teams?.light).filter(Boolean);
             if (darkPlayers.length > 0 && lightPlayers.length > 0) {
                 const advStats = (typeof calculateAdvancedMatchStats === 'function') ? calculateAdvancedMatchStats(AppState, match, true) : null;
                 const fresh = calculateMatchOdds(darkPlayers, lightPlayers, advStats);
